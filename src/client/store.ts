@@ -6,6 +6,7 @@
  * exactly the plugin's "弹窗关闭不中断对局" contract, now applied to tab
  * switches. The view subscribes via useSyncExternalStore.
  */
+import { JEV_PROVIDER, isValidJevApiKey } from '../jev-shared.ts'
 import {
   BLACK, BOARD_SIZE, CELL_COUNT, EMPTY, TENGEN, WHITE,
   hasEmpty, isLegalMove, requestAiMove, winsAt,
@@ -65,6 +66,8 @@ export interface SideModel {
 
 /** The user-adjustable settings, kept across tab switches. */
 export interface SettingsState {
+  /** Page-memory only; shared by both Jev selectors, never persisted. */
+  jevApiKey: string
   mode: GameMode
   /** The model used when the AI plays black (white-side human games, both-mode). */
   blackModel: SideModel
@@ -121,6 +124,7 @@ function freshGame(): GameState {
 function freshSettings(): SettingsState {
   return {
     mode: 'black',
+    jevApiKey: '',
     blackModel: { provider: undefined, model: undefined },
     whiteModel: { provider: undefined, model: undefined },
     blackThinking: 'off',
@@ -356,6 +360,12 @@ function scheduleAi(attempt: number = 1): void {
     })
     return
   }
+  if (model.provider === JEV_PROVIDER && !isValidJevApiKey(settings.jevApiKey)) {
+    commitGame({ ...game, log: [...game.log, {
+      n: game.moveCount + 1, side: sideOf(turn), move: null, reasoning: '', error: '请先设置 Jev API Key',
+    }] })
+    return
+  }
   commitGame({ ...game, thinking: true })
   const controller = new AbortController()
   abort = controller
@@ -372,7 +382,9 @@ function scheduleAi(attempt: number = 1): void {
     model: model.model,
     side: sideOf(turn),
     board: [...game.board],
-    thinking: sideThinkingOf(settings, turn),
+    ...(model.provider === JEV_PROVIDER
+      ? { jevApiKey: settings.jevApiKey }
+      : { thinking: sideThinkingOf(settings, turn) }),
     moveTimeoutMs: settings.moveTimeoutMs,
     maxMoveOutputTokens: settings.maxMoveOutputTokens,
     ...(system !== undefined ? { system } : {}),

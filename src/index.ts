@@ -30,12 +30,14 @@
 
 import type { IncomingMessage } from 'node:http'
 import type { Context } from '@deepseek-ai/cordis'
-import z from 'schemastery'
-import { BlockAssembler, ReasoningEffortId, createUserMessage } from '@deepseek-ai/dsh-llm'
-import type { ContentBlock, FinishReason, GenerateOptions, LlmModelInfo, Message } from '@deepseek-ai/dsh-llm'
+import z from '@deepseek-ai/schemastery'
+import { BlockAssembler, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
+import type { ContentBlock, FinishReason, GenerateOptions, LlmModelInfo, RequestUserInput } from '@deepseek-ai/dsh-llm'
 // Type-only: the ctx.webServer merge (the webserver host plugin).
 import type {} from '@deepseek-ai/dsh-host-webserver'
 import type {} from '@deepseek-ai/dsh-llm'
+import { JEV_MODEL, JEV_PROVIDER, isValidJevApiKey } from './jev-shared.ts'
+import { requestJevMove } from './jev.ts'
 
 /** Cordis plugin name (diagnostics only). */
 export const name = 'gomoku'
@@ -83,9 +85,6 @@ export const Config: z<Config> = z.object({
 
 /** Route prefix owned by this plugin (the browser half calls under it). */
 export const GOMOKU_PATH = '/plugins/gomoku'
-
-/** Stable plugin identity stamped into auxiliary LLM request sources. */
-const PLUGIN_ID = 'dsh-gomoku'
 
 /**
  * The default system prompt: freestyle (no forbidden moves) gomoku rules,
@@ -212,6 +211,8 @@ export type MoveReply =
 
 /** The validated move-request wire body. */
 export interface MoveRequestBody {
+  /** Jev credential, supplied per request and never persisted by this plugin. */
+  jevApiKey?: string
   /** Registered provider route key. */
   provider: string
   /** Model id the provider accepts. */
@@ -386,10 +387,13 @@ async function streamMoveText(
   ctx: Context,
   request: MoveRequestBody,
   system: string,
-  user: Message,
+  user: RequestUserInput,
   maxTokens: number,
   signal: AbortSignal,
 ): Promise<MoveAttemptText> {
+  if (request.provider === JEV_PROVIDER) {
+    return requestJevMove(request.board, request.side, system, request.jevApiKey!, signal)
+  }
   let reasoningEffort: ReasoningEffortId | undefined
   if (request.thinking !== undefined) {
     const info = await ctx.llm.resolveModelInfo(request.provider, request.model, signal)
@@ -450,6 +454,12 @@ export function validateMoveRequest(value: unknown): MoveRequestBody {
   if (typeof candidate.model !== 'string' || candidate.model.length === 0) {
     throw new Error('model 必须是非空字符串')
   }
+  if (candidate.provider === JEV_PROVIDER) {
+    if (candidate.model !== JEV_MODEL) throw new Error('不支持的 Jev 模型')
+    if (!isValidJevApiKey(candidate.jevApiKey)) throw new Error('请先设置有效的 Jev API Key')
+  } else if (candidate.jevApiKey !== undefined) {
+    throw new Error('Jev API Key 只能用于 Jev 模型')
+  }
   if (candidate.side !== 'black' && candidate.side !== 'white') {
     throw new Error('side 必须是 "black" 或 "white"')
   }
@@ -481,6 +491,7 @@ export function validateMoveRequest(value: unknown): MoveRequestBody {
     model: candidate.model,
     side: candidate.side,
     board: board as number[],
+    ...(candidate.provider === JEV_PROVIDER ? { jevApiKey: (candidate.jevApiKey as string).trim() } : {}),
     ...(typeof system === 'string' ? { system } : {}),
     ...(candidate.thinking !== undefined ? { thinking: candidate.thinking } : {}),
     ...(candidate.moveTimeoutMs !== undefined ? { moveTimeoutMs: candidate.moveTimeoutMs } : {}),
@@ -489,17 +500,15 @@ export function validateMoveRequest(value: unknown): MoveRequestBody {
 }
 
 /** Frame the user message for one move attempt (board + side + optional corrective feedback). */
-export function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): Message {
+export function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): RequestUserInput {
   const sideLabel = request.side === 'black' ? '黑方' : '白方'
   const lines = [`你执${sideLabel}。当前棋盘（黑=B，白=W，空=·）：`, boardText(request.board), `轮到你（${sideLabel}）落子。请只返回合法的 JSON 落子。`]
   if (previous !== undefined && reason !== undefined) {
     lines.push('', `警告：你上一次的返回不合法（${reason}），完整输出如下：`, previous)
     lines.push('你的上一次落子已被拒绝。请重新观察棋盘，选择另一个未被占用的空交叉点，不要输出任何思考过程或解释，只返回一个合法的 JSON 对象。')
   }
-  return createUserMessage({
-    content: [{ type: 'text', text: lines.join('\n') }],
-    source: { kind: 'plugin', plugin: PLUGIN_ID },
-  })
+  // One-shot requests have no session identity or durable message source.
+  return { role: 'user', content: [{ type: 'text', text: lines.join('\n') }] }
 }
 
 /**
@@ -556,6 +565,7 @@ export function apply(ctx: Context, config: Config): void {
                 models: models.map(model => ({ id: model.id, name: model.name })),
               })
             }
+            groups.push({ provider: JEV_PROVIDER, displayName: 'Jev · TypeSafe', models: [{ id: JEV_MODEL, name: 'Jev' }] })
             writeJson(200, { groups, failures })
             return
           }

@@ -48,10 +48,10 @@ dsh plugin --profile demo add github:omdsh-dev/dsh-gomoku
 dsh plugin --profile demo add .
 # 从 tarball 安装（tarball 由 pnpm pack 生成，文件名形如 yejiming-dsh-gomoku-<版本>.tgz）
 pnpm pack
-dsh plugin --profile demo add ./yejiming-dsh-gomoku-0.0.1.tgz
+dsh plugin --profile demo add ./yejiming-dsh-gomoku-0.0.3.tgz
 ```
 
-以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。要求 dsh ≥ 0.1.0-rc.6：插件使用 `@deepseek-ai/dsh-host-webserver` 的 `webServer` 服务，更早版本的 dsh 没有该服务，插件行会一直 pending。若 pnpm 提示 peer 依赖警告，可忽略：所需服务由宿主 dsh 在运行时提供。
+以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。当前版本适配 dsh **0.2.0-rc.2**，需要 Web profile（如内置的 `web` profile）。插件使用新版 `dsh.client` 声明、`dsh-client-ui-renderer` 插槽服务，以及统一的 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` 接口；不再兼容旧的 `0.1.x` 客户端运行时。开发依赖固定为本次验证的宿主版本，升级 dsh 后应重新执行兼容性检查。
 
 首次使用 `dsh plugin` 会初始化该 profile（`@deepseek-ai/dsh-base` 作为第一个组合包）；安装后先用 `--dump-config` 验证层，再启动：
 
@@ -61,6 +61,38 @@ dsh --profile demo
 ```
 
 移除：`dsh plugin --profile demo remove @yejiming/dsh-gomoku` 会同时移除依赖与对应层。
+
+## Jev 模型
+
+黑方、白方的模型列表均提供 **Jev**。选择后，在模型下方填写 TypeSafe API Key 并点击「使用此 Key」。未设置有效格式的 Key 时不会发起 Jev 落子请求；设置后可点击「重试」继续当前回合。可随时替换或清除 Key，两个执子方共用同一设置。
+
+Key 只在当前页面内存中保留：切换标签不丢失，刷新或关闭页面后需重新填写。插件不会将 Key 写入 localStorage、配置文件或棋局日志，也不会随其他模型的请求发送。仅在 Jev 落子时通过本地服务端转发给官方 API；请在本机或可信的 HTTPS 连接中使用。
+
+接入遵循 [TypeSafe 官方 API 文档](https://docs.typesafe.ai/api)，固定使用 `https://api.typesafe.ai/v1/systemone` 和 `jev-latest`。插件把棋盘与该方提示词作为决策上下文，把所有合法空点作为 Choice 候选；黑方首手仅允许天元。Jev 不生成聊天回复、思维链，也不支持本插件的 Off / High / Max 档位，因此选择 Jev 后隐藏档位选项。输出 token 上限只作用于普通聊天模型；超时仍适用于 Jev。
+
+## 本机开发与验证
+
+使用 Node.js 22.18+（或支持原生 TypeScript 类型擦除的更新版本）和 pnpm：
+
+```sh
+pnpm install
+pnpm typecheck
+pnpm build
+pnpm test
+pnpm test:store
+pnpm pack
+```
+
+`pnpm test` 包含真实 Cordis、WebServer 和 LLM 服务的集成测试：在回环地址启动临时服务，验证模型列表、落子流、思考档位回退、配置默认值和卸载清理；模型传输由测试替身提供，不调用付费模型。`test:store` 验证暂停、重试与黑白两方的独立设置。
+
+将本次构建安装到本机 Web profile：
+
+```sh
+dsh plugin --profile web add ./yejiming-dsh-gomoku-0.0.3.tgz
+dsh --profile web
+```
+
+若该 profile 已在运行，重启后刷新浏览器，在会话页选择「五子棋」标签。
 
 ## 架构
 

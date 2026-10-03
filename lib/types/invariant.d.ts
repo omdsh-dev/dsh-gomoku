@@ -2,7 +2,7 @@
  * Package-owned invariant companion for `@yejiming/dsh-gomoku`.
  * @module @yejiming/dsh-gomoku/invariant
  */
-import type { Context } from 'cordis';
+import type { Context } from '@deepseek-ai/cordis';
 /** Cordis companion plugin name. */
 export declare const name = "gomoku-invariant";
 /** Service required before the companion can reserve package ownership. */

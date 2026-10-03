@@ -1,11 +1,3 @@
-/**
- * Gomoku browser-half store: module-level game/settings state plus the AI
- * move lifecycle. Living outside React means the conversation view can
- * unmount (tab switches) without resetting the game or interrupting an
- * in-flight AI move — the game and AI thinking continue in the background,
- * exactly the plugin's "弹窗关闭不中断对局" contract, now applied to tab
- * switches. The view subscribes via useSyncExternalStore.
- */
 import { EMPTY, type Board, type Cell, type GameMode, type Thinking } from './game.ts';
 /** One entry in the per-move reasoning log. */
 export interface ReasoningEntry {
@@ -62,6 +54,8 @@ export interface SideModel {
 }
 /** The user-adjustable settings, kept across tab switches. */
 export interface SettingsState {
+    /** Page-memory only; shared by both Jev selectors, never persisted. */
+    jevApiKey: string;
     mode: GameMode;
     /** The model used when the AI plays black (white-side human games, both-mode). */
     blackModel: SideModel;

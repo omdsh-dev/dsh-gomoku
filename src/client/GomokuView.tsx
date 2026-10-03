@@ -27,6 +27,8 @@ import {
   type GameState, type ModelGroup, type ReasoningEntry, type SideModel,
 } from './store.ts'
 import css from './Gomoku.module.css'
+import { JEV_PROVIDER } from '../jev-shared.ts'
+import { JevKeyEditor } from './JevKeyEditor.tsx'
 
 /** The board tab's full component props: the framework view seat + the locale seat. */
 export type GomokuViewProps = ConvViewProps & PropsLocale<'gomoku'>
@@ -67,6 +69,33 @@ function statusCopy(game: GameState, t: PropsLocale<'gomoku'>['t']): { text: str
     text: game.turn === BLACK ? t('status.turn.black') : t('status.turn.white'),
     error: false,
   }
+}
+
+/** Visual status shared by the board header in every model mode. */
+function statusDotClass(game: GameState, error: boolean, settled: boolean): string {
+  if (settled) {
+    if (game.winner === BLACK) return css.dotBlack
+    return game.winner === WHITE ? css.dotWhite : css.dotNeutral
+  }
+  if (error) return css.dotError
+  if (game.paused || game.thinking) return `${css.dotAmber} ${css.dotPulse}`
+  return game.turn === BLACK ? css.dotBlack : css.dotWhite
+}
+
+/** Keep mode guidance separate from board and model configuration. */
+function BoardHint({ paused, opening, mode, t }: {
+  paused: boolean
+  opening: boolean
+  mode: GameMode
+  t: PropsLocale<'gomoku'>['t']
+}) {
+  const hints: Record<GameMode, GomokuKey> = {
+    black: 'status.side.hint', white: 'status.side.hint.white', both: 'status.side.hint.both',
+  }
+  return <div className={css.hint}>
+    {t(paused ? 'status.paused.hint' : hints[mode])}
+    {opening && ` · ${t('rule.first.tengen')}`}
+  </div>
 }
 
 /** One intersection: clickable when it is the human's turn. */
@@ -219,7 +248,7 @@ function PromptEditor({
  */
 function SidePanel({
   title, stone, modelLabel, promptLabel, logTitle, model, thinking, prompt, groups, log, expanded, t,
-  onModelChange, onThinkingChange, onPromptSave, onToggleEntry,
+  jevKeyConfigured, onJevKeySave, onModelChange, onThinkingChange, onPromptSave, onToggleEntry,
 }: {
   title: string
   stone: 'black' | 'white'
@@ -227,6 +256,8 @@ function SidePanel({
   promptLabel: string
   logTitle: string
   model: SideModel
+  jevKeyConfigured: boolean
+  onJevKeySave: (key: string) => void
   thinking: Thinking
   prompt: string | undefined
   groups: readonly ModelGroup[]
@@ -252,7 +283,11 @@ function SidePanel({
         onChange={onModelChange}
       />
 
-      <div className={css.toolbar}>
+      {model.provider === JEV_PROVIDER && (
+        <JevKeyEditor configured={jevKeyConfigured} onSave={onJevKeySave} t={t} />
+      )}
+
+      {model.provider === JEV_PROVIDER ? <p className={css.hint}>{t('jev.decision.hint')}</p> : <div className={css.toolbar}>
         <span className={css.label}>{t('panel.thinking')}</span>
         <div className={css.segmented} role="group" aria-label={t('panel.thinking')}>
           {THINKINGS.map(level => (
@@ -266,7 +301,7 @@ function SidePanel({
             </button>
           ))}
         </div>
-      </div>
+      </div>}
 
       <PromptEditor label={promptLabel} value={prompt} onSave={onPromptSave} t={t} />
 
@@ -334,13 +369,7 @@ export function GomokuView({ t }: GomokuViewProps) {
 
   // The status dot's voice follows the game state: the side to move (stone
   // color), amber for paused/thinking, red for errors.
-  const statusDot = settled
-    ? (game.winner === BLACK ? css.dotBlack : game.winner === WHITE ? css.dotWhite : css.dotNeutral)
-    : status.error
-      ? css.dotError
-      : game.paused || game.thinking
-        ? `${css.dotAmber} ${css.dotPulse}`
-        : game.turn === BLACK ? css.dotBlack : css.dotWhite
+  const statusDot = statusDotClass(game, status.error, settled)
 
   const toggleEntry = (n: number): void => {
     setExpandedEntries(prev => {
@@ -367,6 +396,8 @@ export function GomokuView({ t }: GomokuViewProps) {
           thinking={settings.blackThinking}
           prompt={settings.blackPrompt}
           groups={settings.groups}
+          jevKeyConfigured={settings.jevApiKey.length > 0}
+          onJevKeySave={jevApiKey => patchSettings({ jevApiKey })}
           log={blackLog}
           expanded={expandedEntries}
           t={t}
@@ -384,13 +415,7 @@ export function GomokuView({ t }: GomokuViewProps) {
               <button type="button" className={css.retry} onClick={retryMove}>{t('status.retry')}</button>
             )}
           </div>
-          <div className={css.hint}>
-            {game.paused && t('status.paused.hint')}
-            {!game.paused && settings.mode === 'black' && t('status.side.hint')}
-            {!game.paused && settings.mode === 'white' && t('status.side.hint.white')}
-            {!game.paused && settings.mode === 'both' && t('status.side.hint.both')}
-            {opening && ` · ${t('rule.first.tengen')}`}
-          </div>
+          <BoardHint paused={game.paused} opening={opening} mode={settings.mode} t={t} />
           <div className={css.board} role="grid" aria-label={t('tab.label')}>
             {game.board.map((cell, index) => {
               const row = Math.floor(index / BOARD_SIZE)
@@ -472,6 +497,8 @@ export function GomokuView({ t }: GomokuViewProps) {
           thinking={settings.whiteThinking}
           prompt={settings.whitePrompt}
           groups={settings.groups}
+          jevKeyConfigured={settings.jevApiKey.length > 0}
+          onJevKeySave={jevApiKey => patchSettings({ jevApiKey })}
           log={whiteLog}
           expanded={expandedEntries}
           t={t}

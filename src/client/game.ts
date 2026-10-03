@@ -38,6 +38,8 @@ export const TENGEN = { row: 7, col: 7 } as const
 
 /** The AI move request wire body (mirrors the node half's validateMoveRequest). */
 export interface MoveRequest {
+  /** Sent only when Jev is selected. Never stored on disk. */
+  jevApiKey?: string
   /** Registered provider route key. */
   provider: string
   /** Model id the provider accepts. */

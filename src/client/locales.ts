@@ -6,6 +6,16 @@ export const NS = 'gomoku'
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export const zh = {
   'tab.label': '五子棋',
+  'jev.key.label': 'Jev API Key',
+  'jev.key.placeholder': '输入 TypeSafe API Key',
+  'jev.key.replace': '输入新 Key 以替换',
+  'jev.key.hint': '用于 TypeSafe 官方 Jev，黑白双方共用。仅在当前页面保留，刷新后需重新填写。',
+  'jev.key.save': '使用此 Key',
+  'jev.key.clear': '清除',
+  'jev.key.configured': '已设置',
+  'jev.key.required': '需要设置 Key 才能对弈',
+  'jev.key.invalid': '请输入有效的 API Key，不可包含空格或换行。',
+  'jev.decision.hint': 'Jev 从合法落点中直接选择，不提供思考档位或思维链。',
   'panel.mode': '对弈模式',
   'mode.black': '执黑先手',
   'mode.white': '执白后发',
@@ -56,6 +66,16 @@ export type GomokuKey = keyof typeof zh
 /** English dictionary, checked complete against the zh key set. */
 export const en = {
   'tab.label': 'Gomoku',
+  'jev.key.label': 'Jev API Key',
+  'jev.key.placeholder': 'Enter your TypeSafe API key',
+  'jev.key.replace': 'Enter a new key to replace it',
+  'jev.key.hint': 'For official TypeSafe Jev, shared by both sides. Kept only in this page; enter it again after refreshing.',
+  'jev.key.save': 'Use this key',
+  'jev.key.clear': 'Clear',
+  'jev.key.configured': 'Configured',
+  'jev.key.required': 'Set a key to play',
+  'jev.key.invalid': 'Enter a valid API key without spaces or line breaks.',
+  'jev.decision.hint': 'Jev chooses a legal move directly, without thinking levels or a reasoning trace.',
   'panel.mode': 'Mode',
   'mode.black': 'Play Black',
   'mode.white': 'Play White',

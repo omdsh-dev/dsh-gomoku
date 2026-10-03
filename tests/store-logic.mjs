@@ -1,15 +1,14 @@
 // Quick logic verification for the gomoku browser store: tengen opening rule,
 // per-side models, and AI retry on rejected moves. Run with plain node (type
 // stripping) from the package root.
-import { pathToFileURL } from 'node:url'
 
 const settle = (ms = 60) => new Promise(resolve => setTimeout(resolve, ms))
 
 // Browser-ish globals the store touches.
 globalThis.window = { setTimeout: (fn) => setTimeout(fn, 0), clearTimeout: (id) => clearTimeout(id) }
 
-const store = await import(pathToFileURL('/Users/yejiming/Desktop/OpenSource/dsh-gomoku/src/client/store.ts').href)
-const game = await import(pathToFileURL('/Users/yejiming/Desktop/OpenSource/dsh-gomoku/src/client/game.ts').href)
+const store = await import('../src/client/store.ts')
+const game = await import('../src/client/game.ts')
 
 let failures = 0
 const check = (label, cond) => {

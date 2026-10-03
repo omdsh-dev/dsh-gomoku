@@ -28,8 +28,8 @@
  * @module @yejiming/dsh-gomoku
  */
 import type { Context } from '@deepseek-ai/cordis';
-import z from 'schemastery';
-import type { Message } from '@deepseek-ai/dsh-llm';
+import z from '@deepseek-ai/schemastery';
+import type { RequestUserInput } from '@deepseek-ai/dsh-llm';
 /** Cordis plugin name (diagnostics only). */
 export declare const name = "gomoku";
 /** Services required before the board routes can mount. */
@@ -105,6 +105,8 @@ export type MoveReply = {
 };
 /** The validated move-request wire body. */
 export interface MoveRequestBody {
+    /** Jev credential, supplied per request and never persisted by this plugin. */
+    jevApiKey?: string;
     /** Registered provider route key. */
     provider: string;
     /** Model id the provider accepts. */
@@ -165,7 +167,7 @@ export declare function isRetryableMoveFailure(error: unknown): boolean;
  */
 export declare function validateMoveRequest(value: unknown): MoveRequestBody;
 /** Frame the user message for one move attempt (board + side + optional corrective feedback). */
-export declare function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): Message;
+export declare function buildMoveUserMessage(request: MoveRequestBody, previous: string | undefined, reason: string | undefined): RequestUserInput;
 /**
  * Mount the gomoku plugin: the three routes plus the move-request lifecycle.
  * @param ctx - host cordis context.

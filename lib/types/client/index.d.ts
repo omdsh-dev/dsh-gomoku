@@ -4,7 +4,7 @@
  * lives in the module-level store, so tab switches never reset the game.
  * @module @yejiming/dsh-gomoku/client
  */
-import type { ClientContext } from '@deepseek-ai/dsh-client-runtime/client';
+import type { Context } from '@deepseek-ai/cordis';
 import { type GomokuKey } from './locales.ts';
 declare module '@deepseek-ai/dsh-client-ui-slots' {
     interface LocaleNamespaceMap {
@@ -20,4 +20,4 @@ export declare const inject: string[];
  * wrapper, so plugin unload removes the tab.
  * @param ctx - client root context.
  */
-export declare function apply(ctx: ClientContext): void;
+export declare function apply(ctx: Context): void;

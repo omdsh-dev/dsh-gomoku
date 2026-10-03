@@ -4,6 +4,16 @@ export declare const NS = "gomoku";
 /** Simplified Chinese dictionary (the key-set source of truth). */
 export declare const zh: {
     'tab.label': string;
+    'jev.key.label': string;
+    'jev.key.placeholder': string;
+    'jev.key.replace': string;
+    'jev.key.hint': string;
+    'jev.key.save': string;
+    'jev.key.clear': string;
+    'jev.key.configured': string;
+    'jev.key.required': string;
+    'jev.key.invalid': string;
+    'jev.decision.hint': string;
     'panel.mode': string;
     'mode.black': string;
     'mode.white': string;
@@ -52,6 +62,16 @@ export type GomokuKey = keyof typeof zh;
 /** English dictionary, checked complete against the zh key set. */
 export declare const en: {
     'tab.label': string;
+    'jev.key.label': string;
+    'jev.key.placeholder': string;
+    'jev.key.replace': string;
+    'jev.key.hint': string;
+    'jev.key.save': string;
+    'jev.key.clear': string;
+    'jev.key.configured': string;
+    'jev.key.required': string;
+    'jev.key.invalid': string;
+    'jev.decision.hint': string;
     'panel.mode': string;
     'mode.black': string;
     'mode.white': string;
