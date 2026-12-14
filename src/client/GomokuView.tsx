@@ -13,7 +13,7 @@
  * platform's composer seat (`[data-composer-seat]`) under it.
  */
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react'
-import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots'
+import type { PropsLocale } from '@deepseek-ai/dsh-client-ui-slots/client'
 // Type-only: pulls the ui-conversation view-slot declaration (register name)
 // and the framework-standard view props (ConvViewProps) into this program.
 import type { ConvViewProps } from '@deepseek-ai/dsh-client-ui-conversation/client'

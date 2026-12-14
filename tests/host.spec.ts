@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
 import { WebServer } from '@deepseek-ai/dsh-host-webserver'
+import type { PeerScope } from '@deepseek-ai/dsh-host-webserver'
 import { LlmAdapter, LlmRuntime, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
 import * as gomoku from '../src/index.ts'
@@ -51,6 +52,17 @@ describe('DSH host integration', () => {
     await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
     await ctx.plugin(LlmRuntime).await()
     ctx.llm.registerAdapter(['test', 'unavailable'], adapter)
+    const abort = new AbortController()
+    const peer: PeerScope = {
+      id: 'gomoku-test-peer' as PeerScope['id'],
+      ctx,
+      principal: { kind: 'owner' },
+      signal: abort.signal,
+      interactions: 'answer',
+      dispose: async () => { abort.abort() },
+    }
+    ctx.on('webserver/authorize', (_request, policy) =>
+      policy === 'required' ? { kind: 'allow', peer } : { kind: 'allow' })
     plugin = ctx.plugin(gomoku, {})
     await plugin.await()
     base = `http://127.0.0.1:${ctx.webServer.port}${gomoku.GOMOKU_PATH}`
