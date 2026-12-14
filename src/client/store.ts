@@ -228,15 +228,17 @@ export function loadModels(): void {
       const groups = body.groups ?? []
       const next: SettingsState = { ...snapshot.settings, groups, modelsError: undefined }
       if (groups.length > 0) {
-        // Both sides default to the first catalog model; the user can pick
-        // per-side models afterwards.
-        const first = groups[0]!
-        const defaultModel = first.models[0]?.id
+        // Both sides default to the first catalog model of a provider that
+        // actually advertises models: DSH 0.3 lists credentialed providers
+        // whose models stay hidden until the credential is configured, and an
+        // empty first group must not shadow the usable ones.
+        const first = groups.find(group => group.models.length > 0)
+        const defaultModel = first?.models[0]?.id
         if (next.blackModel.provider === undefined) {
-          next.blackModel = { provider: first.provider, model: defaultModel }
+          next.blackModel = { provider: first?.provider, model: defaultModel }
         }
         if (next.whiteModel.provider === undefined) {
-          next.whiteModel = { provider: first.provider, model: defaultModel }
+          next.whiteModel = { provider: first?.provider, model: defaultModel }
         }
       }
       commitSettings(next)
@@ -355,7 +357,7 @@ function scheduleAi(attempt: number = 1): void {
       thinking: false,
       log: [...game.log, {
         n: game.moveCount + 1, side: sideOf(turn), move: null,
-        reasoning: '', error: settings.modelsError ?? 'model catalog unavailable',
+        reasoning: '', error: settings.modelsError ?? '未找到可用模型，请先在模型列表中选择',
       }],
     })
     return

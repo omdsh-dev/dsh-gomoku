@@ -1,20 +1,22 @@
 /**
- * Standalone build config for the merged gomoku package: the node-half
- * library (lib/index.js + lib/invariant.js) and the browser client bundle
- * (lib/client.js), replicating the harness's shared client preset
- * (packages/client/tsdown.client.ts): a closure-factory artifact calling
- * window.__ModuleLoader__.load({id, factory}), with platform modules
+ * Standalone build config for the gomoku package: the node-half library
+ * (lib/index.js) and the browser client bundle (lib/client.js), matching the
+ * harness's client bundle format: a closure-factory artifact calling
+ * window.__ModuleLoader__.load({ id, factory, meta }), with platform modules
  * resolved through the injected require (the loader module table) and CSS
- * Modules compiled by lightningcss and injected as plugin-owned style tags.
+ * Modules compiled by lightningcss and exposed via meta.stylesheets for the
+ * renderer's DocumentStyles manager.
  */
-import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
-import { basename, dirname, resolve as resolvePath, sep } from 'node:path'
+import { dirname, relative, resolve as resolvePath, sep } from 'node:path'
 import { transform } from 'lightningcss'
 import type { UserConfig } from 'tsdown'
 
 /** Plugin id (package name), stamped into the __ModuleLoader__.load handoff. */
 const PLUGIN_ID = '@yejiming/dsh-gomoku'
+
+/** Compiled CSS stylesheets collected for the browser bundle's meta.stylesheets. */
+const moduleStylesheets: { path: string; css: string }[] = []
 
 /** Shared browser platform modules the shell seeds into the frozen module table. */
 const PLATFORM_MODULES = [
@@ -27,10 +29,10 @@ const PLATFORM_MODULES = [
 const CSS_VIRTUAL_PREFIX = '\0dsh-css:'
 const CSS_VIRTUAL_SUFFIX = '.mjs'
 
-/** Node-half library: the route plugin plus the invariant companion. */
+/** Node-half library: the route plugin and move lifecycle. */
 const nodeHalf: UserConfig = {
   name: PLUGIN_ID,
-  entry: { index: 'src/index.ts', invariant: 'src/invariant.ts' },
+  entry: { index: 'src/index.ts' },
   outDir: 'lib',
   format: ['esm'],
   platform: 'node',
@@ -43,7 +45,7 @@ const nodeHalf: UserConfig = {
 /**
  * Browser bundle: CJS closure-factory artifact. Externals resolve from the
  * loader module table; everything else inlines. CSS Modules compile to a
- * hashed class map plus an idempotent <style data-plugin> injection.
+ * hashed class map plus deferred stylesheet descriptors in meta.stylesheets.
  */
 const client: UserConfig = {
   name: `${PLUGIN_ID}/client`,
@@ -58,6 +60,11 @@ const client: UserConfig = {
   // No opinion for table entries (external wins above); bundle everything else.
   noExternal: (id: string) => PLATFORM_MODULES.includes(id as (typeof PLATFORM_MODULES)[number]) ? undefined : true,
   plugins: [{
+    name: 'dsh-css-modules-reset',
+    buildStart() {
+      moduleStylesheets.length = 0
+    },
+  }, {
     // Bundle purity gate (mirror of the module-edge rules): platform seed
     // entries stay external, every other @deepseek-ai value import is a
     // build error — cross-plugin collaboration goes through cordis services.
@@ -74,7 +81,9 @@ const client: UserConfig = {
     name: 'dsh-css-modules-inline',
     resolveId(source: string, importer: string | undefined) {
       if (!source.endsWith('.module.css')) return null
-      const abs = importer !== undefined ? sourceAssetPath(source, importer) : source
+      const abs = source.startsWith('.') && importer !== undefined
+        ? resolvePath(dirname(importer), source)
+        : source
       return CSS_VIRTUAL_PREFIX + abs + CSS_VIRTUAL_SUFFIX
     },
     async load(virtualId: string) {
@@ -90,37 +99,25 @@ const client: UserConfig = {
       })
       const classMap: Record<string, string> = {}
       for (const [local, entry] of Object.entries(cssExports ?? {})) classMap[local] = entry.name
-      const tagId = `${PLUGIN_ID}/${basename(fileId)}`
-      return [
-        `const css = ${JSON.stringify(code.toString())};`,
-        `const tagId = ${JSON.stringify(tagId)};`,
-        `if (typeof document !== 'undefined' && document.querySelector('style[data-plugin-css=' + JSON.stringify(tagId) + ']') === null) {`,
-        `  const tag = document.createElement('style');`,
-        `  tag.dataset.plugin = ${JSON.stringify(PLUGIN_ID)};`,
-        '  tag.dataset.pluginCss = tagId;',
-        '  tag.textContent = css;',
-        '  document.head.appendChild(tag);',
-        '}',
-        `export default ${JSON.stringify(classMap)};`,
-      ].join('\n')
+      const stylePath = relative(process.cwd(), fileId).split(sep).join('/')
+      const cssText = code.toString()
+      const existing = moduleStylesheets.findIndex(item => item.path === stylePath)
+      if (existing >= 0) moduleStylesheets[existing] = { path: stylePath, css: cssText }
+      else moduleStylesheets.push({ path: stylePath, css: cssText })
+      return `export default ${JSON.stringify(classMap)};\n`
     },
   }],
   outputOptions: {
     entryFileNames: 'client.js',
     banner: `window.__ModuleLoader__.load({ id: ${JSON.stringify(PLUGIN_ID)}, factory: (require) => {`,
-    footer: 'return module.exports; } });',
+    footer: () => {
+      const entries = moduleStylesheets.map(({ path, css }) =>
+        `${JSON.stringify(path)}: { text: () => (${JSON.stringify(css)}) }`,
+      )
+      return `return module.exports; }, meta: () => ({ stylesheets: { ${entries.join(', ')} } }) });`
+    },
     intro: 'var module = { exports: {} }; var exports = module.exports;',
   },
 }
 
 export default [nodeHalf, client]
-
-/** Resolve an emitted JS asset import against its source-tree counterpart. */
-function sourceAssetPath(source: string, importer: string): string {
-  const emitted = resolvePath(dirname(importer), source)
-  if (existsSync(emitted)) return emitted
-  const marker = `${sep}lib${sep}types${sep}`
-  const boundary = emitted.indexOf(marker)
-  if (boundary < 0) return emitted
-  return resolvePath(emitted.slice(0, boundary), 'src', emitted.slice(boundary + marker.length))
-}
