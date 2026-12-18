@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-client-locale/client'
 import { GomokuView } from './GomokuView.tsx'
 import { NS, en, zh, type GomokuKey } from './locales.ts'
 
-declare module '@deepseek-ai/dsh-client-ui-slots' {
+declare module '@deepseek-ai/dsh-client-ui-slots/client' {
   interface LocaleNamespaceMap {
     /** The gomoku board tab copy. */
     gomoku: GomokuKey

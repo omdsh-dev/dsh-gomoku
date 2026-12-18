@@ -51,7 +51,7 @@ pnpm pack
 dsh plugin --profile demo add ./yejiming-dsh-gomoku-0.0.3.tgz
 ```
 
-以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。当前版本适配 dsh **0.2.0-rc.2**，需要 Web profile（如内置的 `web` profile）。插件使用新版 `dsh.client` 声明、`dsh-client-ui-renderer` 插槽服务，以及统一的 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` 接口；不再兼容旧的 `0.1.x` 客户端运行时。开发依赖固定为本次验证的宿主版本，升级 dsh 后应重新执行兼容性检查。
+以上方式都直接使用仓库内提交的预构建产物（`lib/`），安装时不需要执行构建脚本——从 git 安装也无需在 profile 的 `pnpm-workspace.yaml` 里配置 `allowBuilds`。当前版本适配 dsh **0.3.0-rc.4**，需要 Web profile（如内置的 `web` profile）。插件使用新版 `dsh.client` 声明、`dsh-client-ui-renderer` 插槽服务、React 19，以及统一的 `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` 接口；不再兼容旧的 `0.1.x` 客户端运行时。开发依赖固定为本次验证的宿主版本，升级 dsh 后应重新执行兼容性检查。
 
 首次使用 `dsh plugin` 会初始化该 profile（`@deepseek-ai/dsh-base` 作为第一个组合包）；安装后先用 `--dump-config` 验证层，再启动：
 
