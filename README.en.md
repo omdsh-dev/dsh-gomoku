@@ -51,7 +51,7 @@ pnpm pack
 dsh plugin --profile demo add ./yejiming-dsh-gomoku-0.0.3.tgz
 ```
 
-All three installs consume the committed prebuilt artifacts (`lib/`) — no build step runs at install time, so git installs need no `allowBuilds` entries in the profile's `pnpm-workspace.yaml` either. This release targets dsh **0.2.0-rc.2** and requires a Web profile (such as the built-in `web` profile). It uses `dsh.client`, the `dsh-client-ui-renderer` slot service, and the unified `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` packages. The old `0.1.x` client runtime is no longer supported. Development dependencies are pinned to the verified host version; rerun compatibility checks after upgrading dsh.
+All three installs consume the committed prebuilt artifacts (`lib/`) — no build step runs at install time, so git installs need no `allowBuilds` entries in the profile's `pnpm-workspace.yaml` either. This release targets dsh **0.3.0-rc.4** and requires a Web profile (such as the built-in `web` profile). It uses `dsh.client`, the `dsh-client-ui-renderer` slot service, React 19, and the unified `@deepseek-ai/cordis` / `@deepseek-ai/schemastery` packages. The old `0.1.x` client runtime is no longer supported. Development dependencies are pinned to the verified host version; rerun compatibility checks after upgrading dsh.
 
 The first `dsh plugin` run initializes the profile (`@deepseek-ai/dsh-base` as the first bundle); after installing, verify the layers with `--dump-config` before starting:
 

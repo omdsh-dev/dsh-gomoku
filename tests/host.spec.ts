@@ -1,8 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Context } from '@deepseek-ai/cordis'
+import { brandString } from '@deepseek-ai/dsh-brand'
 import { WebServer } from '@deepseek-ai/dsh-host-webserver'
 import { LlmAdapter, LlmRuntime, ReasoningEffortId } from '@deepseek-ai/dsh-llm'
 import type { GenerateOptions, StreamChunk } from '@deepseek-ai/dsh-llm'
+import type { PeerId, PeerScope } from '@deepseek-ai/dsh-typert-protocol'
 import * as gomoku from '../src/index.ts'
 
 // Exercise the actual host services and their config/lifecycle contracts.
@@ -47,6 +49,19 @@ describe('DSH host integration', () => {
 
   beforeEach(async () => {
     ctx = new Context()
+    // Current WebServer routes require authentication by default. The real
+    // composition supplies this decision through its connection plugin; the
+    // route test supplies one owner Peer so the plugin keeps the secure
+    // default instead of weakening it to `auth: 'anonymous'`.
+    const peer: PeerScope = {
+      id: brandString<PeerId>('gomoku-test-peer'),
+      ctx,
+      principal: { kind: 'owner' },
+      signal: new AbortController().signal,
+      interactions: 'none',
+      dispose: () => Promise.resolve(),
+    }
+    ctx.on('webserver/authorize', () => ({ kind: 'allow', peer }))
     adapter = new TestAdapter()
     await ctx.plugin(WebServer, { host: '127.0.0.1', port: 0 }).await()
     await ctx.plugin(LlmRuntime).await()
